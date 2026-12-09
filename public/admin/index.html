@@ -81,6 +81,13 @@
     .ph { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
     .ph.cover { border-color: var(--gold); }
     .ph img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #000; }
+    .ph img { cursor: grab; -webkit-touch-callout: none; user-select: none; }
+    .grip { display: inline-block; padding: .3rem .35rem; color: var(--muted); cursor: grab; touch-action: none; user-select: none; }
+    .grip:hover { color: var(--gold); }
+    .ph.dragging { z-index: 50; pointer-events: none; opacity: .92; box-shadow: 0 12px 30px rgba(0,0,0,.6); transform: rotate(1.5deg); border-color: var(--gold); }
+    .ph.holder { border: 2px dashed var(--gold-dim); background: transparent; }
+    body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
+    .hint { color: var(--muted); font-size: .85rem; margin-top: 1.5rem; }
     .ph .tools { display: flex; justify-content: space-between; align-items: center; padding: .3rem .4rem 0; }
     .ph input { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; font-size: .9rem; margin-top: .3rem; }
     .badge { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); }
@@ -187,7 +194,8 @@
           </div>
           <ul class="queue" id="queue"></ul>
 
-          <div class="photos" id="photos"></div>
+          <p class="hint" id="drag-hint">Drag photos to rearrange them (on a phone, press and hold a photo first), or use the arrows. The first photo is the cover unless you pick one with ★.</p>
+          <div class="photos" id="photos" style="margin-top:.75rem"></div>
         </div>
       </section>
     </div>
@@ -349,11 +357,16 @@
       current.photos.forEach((p, i) => {
         const card = document.createElement("div");
         card.className = "ph" + (p.id === coverId ? " cover" : "");
+        card.dataset.id = p.id;
         const img = document.createElement("img"); img.src = `/img/${p.key}/thumb`; img.alt = p.caption; img.loading = "lazy";
+        img.draggable = false; img.title = "Drag to rearrange";
 
         const tools = document.createElement("div"); tools.className = "tools";
         const left = document.createElement("span");
+        const grip = document.createElement("span");
+        grip.className = "grip"; grip.textContent = "⠿"; grip.title = "Drag to rearrange"; grip.setAttribute("aria-hidden", "true");
         left.append(
+          grip,
           iconBtn("←", "Move earlier", i === 0, () => movePhoto(i, -1)),
           iconBtn("→", "Move later", i === current.photos.length - 1, () => movePhoto(i, 1)),
         );
@@ -381,6 +394,104 @@
       renderPhotos();
       await api(`projects/${current.id}/order`, { method: "POST", body: { ids: list.map((p) => p.id) } }).catch((e) => alert(e.message));
     }
+
+    // ---------- drag to rearrange ----------
+    // Mouse: drag a photo by its picture or the ⠿ grip. Touch: drag by the grip,
+    // or press and hold the picture briefly, so swiping still scrolls the page.
+    (() => {
+      const box = $("photos");
+      let drag = null; // { card, holder, dx, dy, startOrder, pointerId }
+      let pending = null; // pointer down, not yet dragging
+
+      box.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        const onGrip = e.target.closest(".grip");
+        const onImg = e.target.closest(".ph img");
+        if (!onGrip && !onImg) return;
+        const card = e.target.closest(".ph");
+        if (!card) return;
+        pending = { card, x: e.clientX, y: e.clientY, pointerId: e.pointerId, timer: null, touchHold: false };
+        if (e.pointerType === "touch" && !onGrip) {
+          // long-press on the picture starts a drag on touch screens
+          pending.timer = setTimeout(() => { if (pending) { pending.touchHold = true; start(e.clientX, e.clientY); } }, 350);
+        } else {
+          e.preventDefault();
+        }
+        if (onGrip || e.pointerType !== "touch") card.setPointerCapture?.(e.pointerId);
+      });
+
+      box.addEventListener("pointermove", (e) => {
+        if (pending && !drag) {
+          const moved = Math.hypot(e.clientX - pending.x, e.clientY - pending.y);
+          if (pending.timer && moved > 8) { clearTimeout(pending.timer); pending = null; return; } // user is scrolling
+          if (!pending.timer && moved > 5) start(e.clientX, e.clientY);
+        }
+        if (drag) { e.preventDefault(); move(e.clientX, e.clientY); }
+      });
+
+      box.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { passive: false });
+      box.addEventListener("pointerup", finish);
+      box.addEventListener("pointercancel", () => finish(null, true));
+      box.addEventListener("contextmenu", (e) => { if (drag || pending?.timer) e.preventDefault(); });
+
+      function start(x, y) {
+        const card = pending.card;
+        const r = card.getBoundingClientRect();
+        const holder = document.createElement("div");
+        holder.className = "ph holder";
+        holder.style.height = r.height + "px";
+        card.before(holder);
+        Object.assign(card.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+        card.classList.add("dragging");
+        document.body.classList.add("is-dragging");
+        drag = { card, holder, dx: x - r.left, dy: y - r.top, startOrder: order() };
+        if (!card.hasPointerCapture?.(pending.pointerId)) card.setPointerCapture?.(pending.pointerId);
+        pending = null;
+        move(x, y);
+      }
+
+      function move(x, y) {
+        const { card, holder } = drag;
+        card.style.left = x - drag.dx + "px";
+        card.style.top = y - drag.dy + "px";
+
+        // find the photo under the pointer and move the gap next to it
+        const others = [...box.querySelectorAll(".ph:not(.dragging):not(.holder)")];
+        for (const o of others) {
+          const r = o.getBoundingClientRect();
+          if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+            const holderFirst = holder.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING;
+            if (holderFirst) o.after(holder); else o.before(holder);
+            break;
+          }
+        }
+
+        // scroll when dragging near the top or bottom of the window
+        const edge = 70;
+        if (y < edge) window.scrollBy(0, -12);
+        else if (y > innerHeight - edge) window.scrollBy(0, 12);
+      }
+
+      async function finish(e, cancelled) {
+        if (pending) { clearTimeout(pending.timer); pending = null; }
+        if (!drag) return;
+        const { card, holder, startOrder } = drag;
+        drag = null;
+        holder.replaceWith(card);
+        card.removeAttribute("style");
+        card.classList.remove("dragging");
+        document.body.classList.remove("is-dragging");
+
+        const ids = order();
+        if (cancelled || ids.join() === startOrder.join()) return;
+        const byId = new Map(current.photos.map((p) => [p.id, p]));
+        current.photos = ids.map((id) => byId.get(id));
+        renderPhotos();
+        await api(`projects/${current.id}/order`, { method: "POST", body: { ids } }).catch((err) => alert(err.message));
+      }
+
+      function order() { return [...box.querySelectorAll(".ph:not(.holder)")].map((c) => Number(c.dataset.id)); }
+    })();
 
     async function setCover(photoId) {
       await api("projects/" + current.id, { method: "PATCH", body: { cover_photo_id: photoId } }).catch((e) => alert(e.message));
