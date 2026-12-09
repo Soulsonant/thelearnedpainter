@@ -1,0 +1,77 @@
+/* Shared styles for the public pages */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #000; }
+body {
+  background: #000;
+  color: #cfc8ba;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+a { color: inherit; }
+
+.blackletter {
+  font-family: "UnifrakturMaguntia", "Old English Text MT", serif;
+  font-weight: 400;
+}
+.gold { color: #d9b26a; }
+.glow {
+  text-shadow: 0 0 2px #000, 0 2px 6px rgba(0,0,0,.95), 0 0 28px rgba(201,150,63,.35);
+}
+
+.rule {
+  width: min(16rem, 60%);
+  height: 1px;
+  margin: 1.25rem auto;
+  border: 0;
+  background: linear-gradient(to right, transparent, #8a6a35, transparent);
+}
+
+/* Project cards (home page) */
+.projects {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 4rem 1.25rem 5rem;
+}
+.projects h2 {
+  text-align: center;
+  font-size: clamp(2.2rem, 6vw, 3.4rem);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+.card {
+  display: block;
+  text-decoration: none;
+  background: #0b0a09;
+  border: 1px solid #2a241c;
+  transition: border-color .25s, transform .25s;
+}
+.card:hover, .card:focus-visible { border-color: #8a6a35; transform: translateY(-3px); }
+.card .thumb {
+  aspect-ratio: 4 / 5;
+  background: #111 center / cover no-repeat;
+}
+.card .meta { padding: .9rem 1rem 1.1rem; }
+.card h3 {
+  font-family: "UnifrakturMaguntia", serif;
+  font-weight: 400;
+  font-size: 1.6rem;
+  line-height: 1.15;
+  color: #d9b26a;
+}
+.card p { font-size: .95rem; color: #8f877a; margin-top: .25rem; }
+
+.site-foot {
+  text-align: center;
+  padding: 2rem 1rem 3rem;
+  font-size: .85rem;
+  color: #5e584e;
+}
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

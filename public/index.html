@@ -10,16 +10,13 @@
   <meta property="og:url" content="https://thelearnedpainter.com/">
   <meta property="og:image" content="https://thelearnedpainter.com/images/hero-angel.webp">
   <meta name="theme-color" content="#000000">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23000'/><text x='32' y='46' font-family='Georgia,serif' font-size='36' text-anchor='middle' fill='%23c9963f'>LP</text></svg>">
-  <link rel="preload" as="image" href="images/hero-angel.webp">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="/images/hero-angel.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@0;1&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/site.css">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: #000; }
-    body { color: #d9b26a; overflow-x: hidden; }
-
     .hero {
       position: relative;
       min-height: 100vh;
@@ -39,53 +36,98 @@
               mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
       animation: fade 1.6s ease-out both;
     }
-    /* soften the photo's edges into the black page */
     .hero::after {
       content: "";
       position: absolute; inset: 0;
       pointer-events: none;
       background:
         linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 14%, transparent 30%),
+        linear-gradient(to top, #000 0%, transparent 18%),
         radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.6) 100%);
     }
-
-    h1 {
+    .hero h1 {
       position: absolute;
       top: clamp(1rem, 4vh, 3rem);
       left: 0; right: 0;
       z-index: 1;
       padding: 0 1rem;
       text-align: center;
-      font-family: "UnifrakturMaguntia", "Old English Text MT", serif;
-      font-weight: 400;
       line-height: 1.05;
-      color: #d9b26a;
-      text-shadow:
-        0 0 2px #000,
-        0 2px 6px rgba(0,0,0,.95),
-        0 0 28px rgba(201,150,63,.35);
       animation: fade 2.2s ease-out .3s both;
     }
-    h1 .small {
+    .hero h1 .small {
       display: block;
       font-size: clamp(1.4rem, 3.6vw, 2.4rem);
       color: #b9b2a4;
       letter-spacing: .04em;
     }
-    h1 .big {
+    .hero h1 .big {
       display: block;
       font-size: clamp(2.6rem, 8vw, 5.6rem);
     }
-
-    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) { .hero img, h1 { animation: none; } }
+    .scroll-cue {
+      position: absolute;
+      bottom: 1.25rem; left: 50%;
+      z-index: 1;
+      transform: translateX(-50%);
+      color: #8a6a35;
+      font-size: 1.6rem;
+      text-decoration: none;
+      animation: fade 1s ease-out 2s both, bob 2.4s ease-in-out 3s infinite;
+    }
+    .scroll-cue[hidden] { display: none; }
+    @keyframes bob { 50% { transform: translate(-50%, 6px); } }
   </style>
 </head>
 <body>
-  <main class="hero">
-    <h1><span class="small">Welcome to</span><span class="big">The Learned Painter</span></h1>
-    <img src="images/hero-angel.webp" width="1506" height="2000"
-         alt="A painted winged miniature in gold armour with a spiked halo, sword in hand, flying among white doves">
+  <main>
+    <section class="hero">
+      <h1 class="blackletter gold glow"><span class="small">Welcome to</span><span class="big">The Learned Painter</span></h1>
+      <img src="/images/hero-angel.webp" width="1506" height="2000"
+           alt="A painted winged miniature in gold armour with a spiked halo, sword in hand, flying among white doves">
+      <a class="scroll-cue" href="#projects" aria-label="See projects" hidden>&#8964;</a>
+    </section>
+
+    <section class="projects" id="projects" hidden>
+      <h2 class="blackletter gold glow">Projects</h2>
+      <hr class="rule">
+      <div class="grid" id="grid"></div>
+    </section>
   </main>
+
+  <script>
+    (async () => {
+      try {
+        const res = await fetch("/api/projects");
+        if (!res.ok) return;
+        const { projects } = await res.json();
+        if (!projects.length) return;
+
+        const grid = document.getElementById("grid");
+        for (const p of projects) {
+          const a = document.createElement("a");
+          a.className = "card";
+          a.href = "/p/" + encodeURIComponent(p.slug);
+
+          const thumb = document.createElement("div");
+          thumb.className = "thumb";
+          if (p.cover) thumb.style.backgroundImage = `url("/img/${p.cover}/thumb")`;
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          const h3 = document.createElement("h3");
+          h3.textContent = p.title;
+          const count = document.createElement("p");
+          count.textContent = p.photo_count === 1 ? "1 photo" : `${p.photo_count} photos`;
+          meta.append(h3, count);
+
+          a.append(thumb, meta);
+          grid.append(a);
+        }
+        document.getElementById("projects").hidden = false;
+        document.querySelector(".scroll-cue").hidden = false;
+      } catch (e) { /* leave the hero on its own */ }
+    })();
+  </script>
 </body>
 </html>

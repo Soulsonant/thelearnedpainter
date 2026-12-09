@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Learned Painter</title>
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@0;1&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .top {
+      display: flex;
+      justify-content: center;
+      padding: 1.25rem 1rem 0;
+    }
+    .top a {
+      text-decoration: none;
+      font-size: 1.6rem;
+    }
+    header.project {
+      max-width: 48rem;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 1rem;
+      text-align: center;
+    }
+    header.project h1 { font-size: clamp(2.4rem, 7vw, 4.2rem); line-height: 1.1; }
+    .desc { white-space: pre-line; color: #a9a193; font-style: italic; }
+
+    .gallery {
+      max-width: 80rem;
+      margin: 1.5rem auto 0;
+      padding: 0 1.25rem 4rem;
+      columns: 3 18rem;
+      column-gap: 1.25rem;
+    }
+    .gallery figure {
+      break-inside: avoid;
+      margin-bottom: 1.25rem;
+      cursor: zoom-in;
+      animation: fade .8s ease-out both;
+    }
+    .gallery img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #0d0c0b;
+      border: 1px solid #1f1b16;
+    }
+    .gallery figcaption { font-size: .95rem; color: #8f877a; padding: .4rem .1rem 0; }
+    .empty, .missing { text-align: center; color: #6c655a; padding: 3rem 1rem; }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0;
+      z-index: 10;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      background: rgba(0,0,0,.94);
+      animation: fade .2s ease-out;
+    }
+    .lightbox[hidden] { display: none; }
+    .lightbox img {
+      align-self: center;
+      justify-self: center;
+      max-width: 94vw;
+      max-height: calc(100vh - 6rem);
+      max-height: calc(100svh - 6rem);
+      object-fit: contain;
+    }
+    .lightbox .cap { text-align: center; padding: .75rem 1rem 1.25rem; color: #b9b2a4; min-height: 3rem; }
+    .lightbox button {
+      position: absolute;
+      background: none;
+      border: 0;
+      color: #d9b26a;
+      font-size: 2.4rem;
+      line-height: 1;
+      padding: .75rem 1rem;
+      cursor: pointer;
+      opacity: .8;
+    }
+    .lightbox button:hover, .lightbox button:focus-visible { opacity: 1; }
+    .lb-close { top: .25rem; right: .25rem; }
+    .lb-prev { left: .25rem; top: 50%; transform: translateY(-50%); }
+    .lb-next { right: .25rem; top: 50%; transform: translateY(-50%); }
+  </style>
+</head>
+<body>
+  <nav class="top"><a class="blackletter gold glow" href="/">The Learned Painter</a></nav>
+
+  <header class="project" id="header" hidden>
+    <h1 class="blackletter gold glow" id="title"></h1>
+    <hr class="rule">
+    <p class="desc" id="desc"></p>
+  </header>
+
+  <main class="gallery" id="gallery"></main>
+  <p class="empty" id="empty" hidden>Photos coming soon.</p>
+  <p class="missing" id="missing" hidden>This project couldn't be found. <a href="/">Back to the home page</a>.</p>
+
+  <footer class="site-foot"><a href="/" class="blackletter">The Learned Painter</a></footer>
+
+  <div class="lightbox" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+    <img id="lb-img" alt="">
+    <p class="cap" id="lb-cap"></p>
+    <button class="lb-close" id="lb-close" aria-label="Close">&times;</button>
+    <button class="lb-prev" id="lb-prev" aria-label="Previous photo">&#8249;</button>
+    <button class="lb-next" id="lb-next" aria-label="Next photo">&#8250;</button>
+  </div>
+
+  <script>
+    const slug = decodeURIComponent(location.pathname.replace(/^\/p\//, "").replace(/\/$/, ""));
+    let photos = [];
+    let current = 0;
+
+    (async () => {
+      const res = await fetch("/api/projects/" + encodeURIComponent(slug));
+      if (!res.ok) { document.getElementById("missing").hidden = false; return; }
+      const project = await res.json();
+      photos = project.photos;
+
+      document.title = project.title + " · The Learned Painter";
+      document.getElementById("title").textContent = project.title;
+      document.getElementById("desc").textContent = project.description;
+      document.getElementById("header").hidden = false;
+
+      if (!photos.length) { document.getElementById("empty").hidden = false; return; }
+
+      const gallery = document.getElementById("gallery");
+      photos.forEach((p, i) => {
+        const fig = document.createElement("figure");
+        const img = document.createElement("img");
+        img.src = `/img/${p.key}/thumb`;
+        img.alt = p.caption || project.title;
+        img.loading = i < 6 ? "eager" : "lazy";
+        if (p.width && p.height) { img.width = p.width; img.height = p.height; }
+        fig.append(img);
+        if (p.caption) {
+          const cap = document.createElement("figcaption");
+          cap.textContent = p.caption;
+          fig.append(cap);
+        }
+        fig.tabIndex = 0;
+        fig.addEventListener("click", () => open(i));
+        fig.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(i); } });
+        gallery.append(fig);
+      });
+    })();
+
+    const lb = document.getElementById("lb");
+    const lbImg = document.getElementById("lb-img");
+    const lbCap = document.getElementById("lb-cap");
+
+    function show(i) {
+      current = (i + photos.length) % photos.length;
+      const p = photos[current];
+      lbImg.src = `/img/${p.key}/full`;
+      lbImg.alt = p.caption || "";
+      lbCap.textContent = p.caption || "";
+      const multi = photos.length > 1;
+      document.getElementById("lb-prev").hidden = !multi;
+      document.getElementById("lb-next").hidden = !multi;
+    }
+    function open(i) { show(i); lb.hidden = false; document.body.style.overflow = "hidden"; document.getElementById("lb-close").focus(); }
+    function close() { lb.hidden = true; document.body.style.overflow = ""; }
+
+    document.getElementById("lb-close").onclick = close;
+    document.getElementById("lb-prev").onclick = () => show(current - 1);
+    document.getElementById("lb-next").onclick = () => show(current + 1);
+    lb.addEventListener("click", (e) => { if (e.target === lb) close(); });
+    document.addEventListener("keydown", (e) => {
+      if (lb.hidden) return;
+      if (e.key === "Escape") close();
+      if (e.key === "ArrowLeft") show(current - 1);
+      if (e.key === "ArrowRight") show(current + 1);
+    });
+    // swipe on phones
+    let x0 = null;
+    lb.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    lb.addEventListener("touchend", (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1));
+      x0 = null;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin · The Learned Painter</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0c0b0a; --panel: #15130f; --line: #2c261d; --text: #e6dfd2;
+      --muted: #8f877a; --gold: #d9b26a; --gold-dim: #8a6a35; --danger: #c4543f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    [hidden] { display: none !important; }
+    a { color: var(--gold); }
+    h1, h2 { font-family: "UnifrakturMaguntia", serif; font-weight: 400; color: var(--gold); }
+    button, input, textarea { font: inherit; color: inherit; }
+    input[type=text], input[type=password], textarea {
+      width: 100%; background: #0a0908; border: 1px solid var(--line); border-radius: 6px; padding: .55rem .7rem;
+    }
+    input:focus, textarea:focus { outline: 2px solid var(--gold-dim); outline-offset: 0; }
+    textarea { resize: vertical; min-height: 6rem; }
+    label { display: block; font-size: .85rem; color: var(--muted); margin: .9rem 0 .3rem; }
+    .btn {
+      display: inline-flex; align-items: center; gap: .4rem; cursor: pointer;
+      background: var(--gold); color: #1a140b; border: 0; border-radius: 6px; padding: .55rem 1rem; font-weight: 600;
+    }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+    .btn.danger { background: transparent; color: var(--danger); border: 1px solid #5a2a20; font-weight: 500; }
+    .btn.small { padding: .3rem .6rem; font-size: .85rem; }
+    .msg { margin-top: .75rem; font-size: .9rem; min-height: 1.3em; }
+    .msg.err { color: var(--danger); }
+    .msg.ok { color: #8fbf7a; }
+
+    /* login */
+    .login { max-width: 22rem; margin: 15vh auto 0; padding: 2rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+    .login h1 { font-size: 2.2rem; text-align: center; line-height: 1.1; }
+    .login p { text-align: center; color: var(--muted); margin-top: .25rem; }
+    .login .btn { width: 100%; justify-content: center; margin-top: 1.25rem; }
+
+    /* app */
+    .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); }
+    .bar h1 { font-size: 1.8rem; }
+    .bar .right { display: flex; gap: .5rem; align-items: center; }
+    .layout { display: grid; grid-template-columns: 18rem 1fr; min-height: calc(100vh - 4rem); }
+    aside { border-right: 1px solid var(--line); padding: 1.25rem; }
+    aside h2 { font-size: 1.5rem; }
+    .plist { list-style: none; margin: .75rem 0 1.5rem; }
+    .plist li { display: flex; align-items: center; gap: .25rem; border-radius: 6px; }
+    .plist li.active { background: #221d15; }
+    .plist .name { flex: 1; text-align: left; background: none; border: 0; padding: .5rem .6rem; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .plist .name small { color: var(--muted); }
+    .icon { background: none; border: 0; color: var(--muted); cursor: pointer; padding: .3rem .4rem; border-radius: 4px; line-height: 1; }
+    .icon:hover:not(:disabled) { color: var(--gold); background: #1d1912; }
+    .icon:disabled { opacity: .25; cursor: default; }
+    .none { color: var(--muted); font-size: .9rem; padding: .5rem 0; }
+
+    section.editor { padding: 1.25rem 1.5rem 4rem; max-width: 70rem; }
+    .editor-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .editor-head h2 { font-size: 2rem; }
+    .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+
+    .drop {
+      margin-top: 2rem; border: 2px dashed var(--line); border-radius: 10px; padding: 2rem 1rem; text-align: center; color: var(--muted);
+      cursor: pointer; transition: border-color .2s, background .2s;
+    }
+    .drop.over, .drop:hover { border-color: var(--gold-dim); background: #13110d; }
+    .drop strong { color: var(--text); }
+    .queue { list-style: none; margin-top: .75rem; font-size: .9rem; }
+    .queue li { color: var(--muted); padding: .15rem 0; }
+    .queue li.err { color: var(--danger); }
+    .queue li.done { color: #8fbf7a; }
+
+    .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+    .ph { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+    .ph.cover { border-color: var(--gold); }
+    .ph img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #000; }
+    .ph .tools { display: flex; justify-content: space-between; align-items: center; padding: .3rem .4rem 0; }
+    .ph input { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; font-size: .9rem; margin-top: .3rem; }
+    .badge { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); }
+    .empty-state { color: var(--muted); padding: 4rem 1rem; text-align: center; }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); }
+      section.editor { padding: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Login -->
+  <form class="login" id="login" hidden>
+    <h1>The Learned Painter</h1>
+    <p>Admin</p>
+    <label for="pw">Password</label>
+    <input type="password" id="pw" autocomplete="current-password" required autofocus>
+    <button class="btn" type="submit">Log in</button>
+    <p class="msg err" id="login-msg"></p>
+  </form>
+
+  <!-- App -->
+  <div id="app" hidden>
+    <div class="bar">
+      <h1>The Learned Painter</h1>
+      <div class="right">
+        <a class="btn ghost small" href="/" target="_blank" rel="noopener">View site</a>
+        <button class="btn ghost small" id="logout">Log out</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside>
+        <h2>Projects</h2>
+        <ul class="plist" id="plist"></ul>
+
+        <form id="new-project">
+          <label for="np-title">New project</label>
+          <input type="text" id="np-title" placeholder="Project title" maxlength="120" required>
+          <button class="btn small" type="submit" style="margin-top:.6rem">Create project</button>
+          <p class="msg" id="np-msg"></p>
+        </form>
+      </aside>
+
+      <section class="editor" id="editor">
+        <p class="empty-state" id="pick">Create a project, or pick one on the left, to add photos.</p>
+
+        <div id="edit" hidden>
+          <div class="editor-head">
+            <h2 id="e-heading"></h2>
+            <a class="btn ghost small" id="e-view" target="_blank" rel="noopener">View page</a>
+          </div>
+
+          <form id="e-form">
+            <label for="e-title">Title</label>
+            <input type="text" id="e-title" maxlength="120" required>
+            <label for="e-desc">Description</label>
+            <textarea id="e-desc" maxlength="4000" placeholder="What's this project about? (optional)"></textarea>
+            <div class="row">
+              <button class="btn" type="submit">Save changes</button>
+              <button class="btn danger" type="button" id="e-delete">Delete project</button>
+            </div>
+            <p class="msg" id="e-msg"></p>
+          </form>
+
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Add photos">
+            <strong>Add photos</strong><br>
+            Drop them here or click to choose. They're resized for the web as they upload.
+            <input type="file" id="file" accept="image/*" multiple hidden>
+          </div>
+          <ul class="queue" id="queue"></ul>
+
+          <div class="photos" id="photos"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let projects = [];
+    let current = null; // full project with photos
+
+    async function api(path, opts = {}) {
+      const res = await fetch("/api/" + path, {
+        credentials: "same-origin",
+        ...opts,
+        headers: opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {},
+        body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 && path !== "login") { showLogin(); throw new Error("Please log in again."); }
+      if (!res.ok) throw new Error(data.error || "Something went wrong.");
+      return data;
+    }
+
+    function say(el, text, kind = "") { el.textContent = text; el.className = "msg " + kind; }
+
+    // ---------- auth ----------
+    function showLogin() { $("app").hidden = true; $("login").hidden = false; $("pw").focus(); }
+    function showApp() { $("login").hidden = true; $("app").hidden = false; }
+
+    $("login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.submitter; btn.disabled = true; say($("login-msg"), "");
+      try {
+        await api("login", { method: "POST", body: { password: $("pw").value } });
+        $("pw").value = "";
+        showApp(); await loadProjects();
+      } catch (err) { say($("login-msg"), err.message, "err"); }
+      btn.disabled = false;
+    });
+
+    $("logout").onclick = async () => { await api("logout", { method: "POST" }).catch(() => {}); current = null; showLogin(); };
+
+    // ---------- projects ----------
+    async function loadProjects(selectId) {
+      projects = (await api("projects")).projects;
+      renderList();
+      const id = selectId ?? current?.id;
+      if (id && projects.some((p) => p.id === id)) await openProject(id);
+      else { current = null; $("edit").hidden = true; $("pick").hidden = false; }
+    }
+
+    async function refreshList() { projects = (await api("projects")).projects; renderList(); }
+
+    function renderList() {
+      const ul = $("plist"); ul.textContent = "";
+      if (!projects.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = "No projects yet."; ul.append(li); return; }
+      projects.forEach((p, i) => {
+        const li = document.createElement("li");
+        if (current && current.id === p.id) li.className = "active";
+        const name = document.createElement("button");
+        name.className = "name"; name.type = "button";
+        name.textContent = p.title + " ";
+        const small = document.createElement("small"); small.textContent = `(${p.photo_count})`; name.append(small);
+        name.onclick = () => openProject(p.id);
+        const up = iconBtn("↑", "Move up", i === 0, () => moveProject(i, -1));
+        const down = iconBtn("↓", "Move down", i === projects.length - 1, () => moveProject(i, 1));
+        li.append(name, up, down);
+        ul.append(li);
+      });
+    }
+
+    function iconBtn(text, label, disabled, onclick) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "icon"; b.textContent = text; b.title = label; b.setAttribute("aria-label", label);
+      b.disabled = disabled; b.onclick = onclick; return b;
+    }
+
+    async function moveProject(i, d) {
+      const ids = projects.map((p) => p.id);
+      [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
+      await api("project-order", { method: "POST", body: { ids } });
+      await loadProjects();
+    }
+
+    $("new-project").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const { id } = await api("projects", { method: "POST", body: { title: $("np-title").value } });
+        $("np-title").value = ""; say($("np-msg"), "");
+        await loadProjects(id);
+        $("e-desc").focus();
+      } catch (err) { say($("np-msg"), err.message, "err"); }
+    });
+
+    async function openProject(id) {
+      current = await api("projects/" + id);
+      $("pick").hidden = true; $("edit").hidden = false;
+      $("e-heading").textContent = current.title;
+      $("e-title").value = current.title;
+      $("e-desc").value = current.description;
+      $("e-view").href = "/p/" + encodeURIComponent(current.slug);
+      say($("e-msg"), ""); $("queue").textContent = "";
+      renderList(); renderPhotos();
+    }
+
+    $("e-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("projects/" + current.id, { method: "PATCH", body: { title: $("e-title").value, description: $("e-desc").value } });
+        current.title = $("e-title").value.trim(); current.description = $("e-desc").value.trim();
+        $("e-heading").textContent = current.title;
+        await refreshList();
+        say($("e-msg"), "Saved.", "ok");
+      } catch (err) { say($("e-msg"), err.message, "err"); }
+    });
+
+    $("e-delete").onclick = async () => {
+      const n = current.photos.length;
+      if (!confirm(`Delete "${current.title}" and its ${n} photo${n === 1 ? "" : "s"}? This can't be undone.`)) return;
+      try { await api("projects/" + current.id, { method: "DELETE" }); current = null; await loadProjects(); }
+      catch (err) { say($("e-msg"), err.message, "err"); }
+    };
+
+    // ---------- photos ----------
+    function renderPhotos() {
+      const box = $("photos"); box.textContent = "";
+      const coverId = current.cover_photo_id ?? current.photos[0]?.id;
+      current.photos.forEach((p, i) => {
+        const card = document.createElement("div");
+        card.className = "ph" + (p.id === coverId ? " cover" : "");
+        const img = document.createElement("img"); img.src = `/img/${p.key}/thumb`; img.alt = p.caption; img.loading = "lazy";
+
+        const tools = document.createElement("div"); tools.className = "tools";
+        const left = document.createElement("span");
+        left.append(
+          iconBtn("←", "Move earlier", i === 0, () => movePhoto(i, -1)),
+          iconBtn("→", "Move later", i === current.photos.length - 1, () => movePhoto(i, 1)),
+        );
+        const mid = document.createElement("span");
+        if (p.id === coverId) { mid.className = "badge"; mid.textContent = "Cover"; }
+        else mid.append(iconBtn("★", "Use as cover", false, () => setCover(p.id)));
+        const del = iconBtn("✕", "Delete photo", false, () => deletePhoto(p));
+        tools.append(left, mid, del);
+
+        const cap = document.createElement("input");
+        cap.type = "text"; cap.placeholder = "Caption (optional)"; cap.value = p.caption; cap.maxLength = 500;
+        cap.addEventListener("change", async () => {
+          try { await api("photos/" + p.id, { method: "PATCH", body: { caption: cap.value } }); p.caption = cap.value; }
+          catch (err) { alert(err.message); }
+        });
+
+        card.append(img, tools, cap);
+        box.append(card);
+      });
+    }
+
+    async function movePhoto(i, d) {
+      const list = current.photos;
+      [list[i], list[i + d]] = [list[i + d], list[i]];
+      renderPhotos();
+      await api(`projects/${current.id}/order`, { method: "POST", body: { ids: list.map((p) => p.id) } }).catch((e) => alert(e.message));
+    }
+
+    async function setCover(photoId) {
+      await api("projects/" + current.id, { method: "PATCH", body: { cover_photo_id: photoId } }).catch((e) => alert(e.message));
+      current.cover_photo_id = photoId; renderPhotos();
+    }
+
+    async function deletePhoto(p) {
+      if (!confirm("Delete this photo? This can't be undone.")) return;
+      try {
+        await api("photos/" + p.id, { method: "DELETE" });
+        current.photos = current.photos.filter((x) => x.id !== p.id);
+        if (current.cover_photo_id === p.id) current.cover_photo_id = null;
+        renderPhotos(); refreshList();
+      } catch (err) { alert(err.message); }
+    }
+
+    // ---------- uploads ----------
+    const drop = $("drop"), file = $("file");
+    drop.onclick = () => file.click();
+    drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } };
+    drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+    drop.ondragleave = () => drop.classList.remove("over");
+    drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); upload([...e.dataTransfer.files]); };
+    file.onchange = () => { upload([...file.files]); file.value = ""; };
+
+    async function upload(files) {
+      files = files.filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+      if (!files.length || !current) return;
+      const projectId = current.id;
+      const items = files.map((f) => {
+        const li = document.createElement("li"); li.textContent = `${f.name} — waiting`; $("queue").append(li); return li;
+      });
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i], li = items[i];
+        try {
+          li.textContent = `${f.name} — resizing…`;
+          const full = await resize(f, 2400, 0.88);
+          const thumb = await resize(f, 900, 0.82);
+          li.textContent = `${f.name} — uploading…`;
+          const form = new FormData();
+          form.append("full", full.blob, "full");
+          form.append("thumb", thumb.blob, "thumb");
+          form.append("width", full.width);
+          form.append("height", full.height);
+          const photo = await api(`projects/${projectId}/photos`, { method: "POST", body: form });
+          li.textContent = `${f.name} — added`; li.className = "done";
+          if (current && current.id === projectId) { current.photos.push(photo); renderPhotos(); }
+        } catch (err) {
+          li.textContent = `${f.name} — ${err.message}`; li.className = "err";
+        }
+      }
+      refreshList();
+    }
+
+    // Shrink a photo in the browser so uploads are quick and pages load fast.
+    async function resize(f, max, quality) {
+      let bmp;
+      try { bmp = await createImageBitmap(f, { imageOrientation: "from-image" }); }
+      catch { throw new Error("this browser can't read that file (try a JPEG or PNG)"); }
+      const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(bmp, 0, 0, w, h);
+      bmp.close?.();
+      let blob = await new Promise((r) => canvas.toBlob(r, "image/webp", quality));
+      if (!blob || blob.type !== "image/webp") blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", quality));
+      if (!blob) throw new Error("couldn't process that photo");
+      return { blob, width: w, height: h };
+    }
+
+    // ---------- start ----------
+    (async () => {
+      const { admin } = await api("me");
+      if (admin) { showApp(); await loadProjects(); } else showLogin();
+    })();
+  </script>
+</body>
+</html>

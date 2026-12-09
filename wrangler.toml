@@ -1,5 +1,6 @@
 name = "thelearnedpainter"
 account_id = "d1b730bc205427c25f118c164760d8b7"
+main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
 routes = [
@@ -9,3 +10,18 @@ routes = [
 
 [assets]
 directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/img/*", "/p/*", "/admin", "/admin/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "thelearnedpainter-db"
+database_id = "aec31fe4-be1e-45ef-bf60-3d255e73526b"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "PHOTOS"
+id = "080b193cdb364bc0b84aab08a03b9c6e"
+
+# Secret (set with `npx wrangler secret put ADMIN_PASSWORD`, never committed):
+#   ADMIN_PASSWORD - Graham's admin login; also signs the session cookie
