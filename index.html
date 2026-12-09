@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Learned Painter</title>
+  <meta name="description" content="The Learned Painter — new site coming soon.">
+  <meta property="og:title" content="The Learned Painter">
+  <meta property="og:description" content="New site coming soon.">
+  <meta property="og:url" content="https://thelearnedpainter.com/">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%231f2a2e'/><text x='32' y='44' font-family='Georgia,serif' font-size='34' text-anchor='middle' fill='%23e9dfcc'>LP</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --canvas: #f3ece0;
+      --ink: #1f2a2e;
+      --muted: #6b6457;
+      --ochre: #b5762c;
+      --umber: #7a4a2a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(ellipse at 20% 10%, rgba(181,118,44,.10), transparent 55%),
+        radial-gradient(ellipse at 85% 90%, rgba(122,74,42,.10), transparent 55%),
+        var(--canvas);
+      color: var(--ink);
+      font-family: "Cormorant Garamond", Georgia, serif;
+      text-align: center;
+      padding: 2rem 1.5rem;
+    }
+    /* faint canvas weave */
+    body::before {
+      content: "";
+      position: fixed; inset: 0;
+      pointer-events: none;
+      opacity: .35;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(0,0,0,.025) 0 1px, transparent 1px 3px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,.025) 0 1px, transparent 1px 3px);
+    }
+    main {
+      position: relative;
+      max-width: 44rem;
+      padding: 3.5rem 2.5rem;
+      border: 1px solid rgba(31,42,46,.18);
+      outline: 1px solid rgba(31,42,46,.10);
+      outline-offset: 10px;
+      animation: rise 1.2s ease-out both;
+    }
+    .eyebrow {
+      font-family: Inter, system-ui, sans-serif;
+      font-size: .78rem;
+      letter-spacing: .32em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    h1 {
+      font-weight: 400;
+      font-size: clamp(2.8rem, 9vw, 5.5rem);
+      line-height: 1;
+      margin: 1.1rem 0 .4rem;
+      letter-spacing: .01em;
+    }
+    h1 em { font-style: italic; color: var(--umber); }
+    .stroke {
+      display: block;
+      width: min(18rem, 70%);
+      height: auto;
+      margin: 1.2rem auto 1.6rem;
+    }
+    .tagline {
+      font-size: clamp(1.2rem, 3.2vw, 1.55rem);
+      font-style: italic;
+      color: var(--muted);
+    }
+    .soon {
+      margin-top: 2.2rem;
+      font-family: Inter, system-ui, sans-serif;
+      font-size: .85rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    footer {
+      position: relative;
+      margin-top: 3rem;
+      font-family: Inter, system-ui, sans-serif;
+      font-size: .75rem;
+      color: var(--muted);
+      letter-spacing: .05em;
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { main { animation: none; } }
+    @media (max-width: 480px) { main { padding: 2.5rem 1.25rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Fine Art &middot; Studio</p>
+    <h1>The <em>Learned</em> Painter</h1>
+    <svg class="stroke" viewBox="0 0 300 24" aria-hidden="true">
+      <path d="M4 14 C 60 4, 110 20, 160 11 S 260 6, 296 13" fill="none" stroke="#b5762c" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+      <path d="M18 16 C 80 9, 130 21, 190 13 S 270 10, 288 15" fill="none" stroke="#7a4a2a" stroke-width="1.5" stroke-linecap="round" opacity=".5"/>
+    </svg>
+    <p class="tagline">Paintings, studies, and the craft behind them.</p>
+    <p class="soon">New site coming soon</p>
+  </main>
+  <footer>&copy; <span id="y">2026</span> The Learned Painter</footer>
+  <script>document.getElementById('y').textContent = new Date().getFullYear();</script>
+</body>
+</html>
