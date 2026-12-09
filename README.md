@@ -1,9 +1,9 @@
 # The Learned Painter
 
-Site for [thelearnedpainter.com](https://thelearnedpainter.com), hosted on Cloudflare Pages.
+Site for [thelearnedpainter.com](https://thelearnedpainter.com), served by a Cloudflare Worker with static assets.
 
-Deploy:
+The page lives in `public/`. Deploy with:
 
 ```
-npx wrangler pages deploy . --project-name thelearnedpainter
+npx wrangler deploy
 ```

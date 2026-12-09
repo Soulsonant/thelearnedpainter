@@ -1,0 +1,13 @@
+name = "thelearnedpainter"
+account_id = "35c4cd4583f51447bf5e4d6203fa1ffa"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Turn on once thelearnedpainter.com is a zone in this Cloudflare account:
+# routes = [
+#   { pattern = "thelearnedpainter.com", custom_domain = true },
+#   { pattern = "www.thelearnedpainter.com", custom_domain = true }
+# ]
+
+[assets]
+directory = "./public"
