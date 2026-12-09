@@ -86,6 +86,19 @@
     .badge { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); }
     .empty-state { color: var(--muted); padding: 4rem 1rem; text-align: center; }
 
+    .usage { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: .9rem; }
+    .usage h2 { font-size: 1.5rem; margin-bottom: .5rem; }
+    .meter { margin: .9rem 0 .2rem; }
+    .meter .lbl { display: flex; justify-content: space-between; gap: .5rem; }
+    .meter .lbl span:last-child { color: var(--muted); white-space: nowrap; }
+    .bar-bg { height: .45rem; background: #0a0908; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin-top: .3rem; }
+    .bar-fill { height: 100%; width: 0; background: var(--gold); border-radius: 99px; transition: width .4s; }
+    .bar-fill.warn { background: #d98b3a; }
+    .bar-fill.full { background: var(--danger); }
+    .usage .note { color: var(--muted); font-size: .8rem; margin-top: .25rem; }
+    .usage dl { display: grid; grid-template-columns: 1fr auto; gap: .2rem .75rem; margin-top: .9rem; }
+    .usage dt { color: var(--muted); }
+
     @media (max-width: 760px) {
       .layout { grid-template-columns: 1fr; }
       aside { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -126,6 +139,24 @@
           <button class="btn small" type="submit" style="margin-top:.6rem">Create project</button>
           <p class="msg" id="np-msg"></p>
         </form>
+
+        <div class="usage" id="usage" hidden>
+          <h2>Storage</h2>
+          <div class="meter">
+            <div class="lbl"><span>Photo space</span><span id="u-space"></span></div>
+            <div class="bar-bg"><div class="bar-fill" id="u-space-bar"></div></div>
+          </div>
+          <div class="meter">
+            <div class="lbl"><span>Uploads left today</span><span id="u-left"></span></div>
+            <div class="bar-bg"><div class="bar-fill" id="u-left-bar"></div></div>
+            <p class="note" id="u-reset"></p>
+          </div>
+          <dl>
+            <dt>Projects</dt><dd id="u-projects"></dd>
+            <dt>Photos</dt><dd id="u-photos"></dd>
+            <dt>Average photo</dt><dd id="u-avg"></dd>
+          </dl>
+        </div>
       </aside>
 
       <section class="editor" id="editor">
@@ -202,13 +233,44 @@
     // ---------- projects ----------
     async function loadProjects(selectId) {
       projects = (await api("projects")).projects;
-      renderList();
+      renderList(); loadUsage();
       const id = selectId ?? current?.id;
       if (id && projects.some((p) => p.id === id)) await openProject(id);
       else { current = null; $("edit").hidden = true; $("pick").hidden = false; }
     }
 
-    async function refreshList() { projects = (await api("projects")).projects; renderList(); }
+    async function refreshList() { projects = (await api("projects")).projects; renderList(); loadUsage(); }
+
+    function fmtBytes(n) {
+      if (n < 1024) return n + " B";
+      if (n < 1024 ** 2) return (n / 1024).toFixed(0) + " KB";
+      if (n < 1024 ** 3) return (n / 1024 ** 2).toFixed(1) + " MB";
+      return (n / 1024 ** 3).toFixed(2) + " GB";
+    }
+    function setBar(el, frac, lowIsBad) {
+      const pct = Math.max(0, Math.min(1, frac)) * 100;
+      el.style.width = pct + "%";
+      const danger = lowIsBad ? pct < 5 : pct > 95;
+      const warn = lowIsBad ? pct < 20 : pct > 80;
+      el.className = "bar-fill" + (danger ? " full" : warn ? " warn" : "");
+    }
+    async function loadUsage() {
+      try {
+        const u = await api("stats");
+        $("u-space").textContent = fmtBytes(u.photo_bytes) + " of " + fmtBytes(u.photo_bytes_limit);
+        setBar($("u-space-bar"), u.photo_bytes / u.photo_bytes_limit, false);
+        const maxUploads = Math.floor(u.writes_limit / 2);
+        $("u-left").textContent = u.uploads_left_today + " of " + maxUploads;
+        setBar($("u-left-bar"), u.uploads_left_today / maxUploads, true);
+        const reset = new Date(); reset.setUTCHours(24, 0, 0, 0);
+        $("u-reset").textContent = "Deleting a photo uses one upload too. Resets at " +
+          reset.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".";
+        $("u-projects").textContent = u.projects;
+        $("u-photos").textContent = u.photos;
+        $("u-avg").textContent = u.photos ? fmtBytes(Math.round(u.photo_bytes / u.photos)) : "–";
+        $("usage").hidden = false;
+      } catch { /* leave the panel hidden */ }
+    }
 
     function renderList() {
       const ul = $("plist"); ul.textContent = "";

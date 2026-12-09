@@ -4,6 +4,9 @@
 const COOKIE = "tlp_session";
 const SESSION_DAYS = 30;
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+// Workers KV free plan
+const KV_STORAGE_LIMIT = 1024 ** 3;   // 1 GB
+const KV_DAILY_WRITE_LIMIT = 1000;    // writes + deletes, reset 00:00 UTC
 
 export default {
   async fetch(request, env) {
@@ -89,6 +92,7 @@ async function api(request, env, url) {
     if (method === "POST" && parts[2] === "order") return reorderPhotos(request, env, id);
   }
   if (parts[0] === "project-order" && method === "POST") return reorderProjects(request, env);
+  if (parts[0] === "stats" && method === "GET") return stats(env);
   if (parts[0] === "photos") {
     if (method === "PATCH") return updatePhoto(request, env, id);
     if (method === "DELETE") return deletePhoto(env, id);
@@ -167,6 +171,7 @@ async function deleteProject(env, id) {
     env.DB.prepare("DELETE FROM projects WHERE id = ?").bind(id),
   ]);
   await Promise.all(results.flatMap((r) => [env.PHOTOS.delete(`${r.key}/full`), env.PHOTOS.delete(`${r.key}/thumb`)]));
+  await countWrites(env, results.length * 2);
   return json({ ok: true });
 }
 
@@ -188,15 +193,16 @@ async function uploadPhoto(request, env, projectId) {
     env.PHOTOS.put(`${key}/full`, full.stream(), { metadata: { type: full.type } }),
     env.PHOTOS.put(`${key}/thumb`, thumb.stream(), { metadata: { type: thumb.type } }),
   ]);
+  await countWrites(env, 2);
 
   const max = await env.DB.prepare("SELECT COALESCE(MAX(position), 0) + 1 AS p FROM photos WHERE project_id = ?")
     .bind(projectId).first();
   const row = await env.DB.prepare(
-    `INSERT INTO photos (project_id, key, caption, width, height, position)
-     VALUES (?, ?, ?, ?, ?, ?) RETURNING id, key, caption, width, height, position`
+    `INSERT INTO photos (project_id, key, caption, width, height, position, bytes)
+     VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, key, caption, width, height, position`
   ).bind(
     projectId, key, clean(form.get("caption"), 500),
-    toInt(form.get("width")), toInt(form.get("height")), max.p
+    toInt(form.get("width")), toInt(form.get("height")), max.p, full.size + thumb.size
   ).first();
   return json(row, 201);
 }
@@ -216,6 +222,7 @@ async function deletePhoto(env, id) {
     env.DB.prepare("DELETE FROM photos WHERE id = ?").bind(id),
   ]);
   await Promise.all([env.PHOTOS.delete(`${photo.key}/full`), env.PHOTOS.delete(`${photo.key}/thumb`)]);
+  await countWrites(env, 2);
   return json({ ok: true });
 }
 
@@ -235,6 +242,36 @@ async function reorderProjects(request, env) {
     env.DB.prepare("UPDATE projects SET position = ? WHERE id = ?").bind(i, Number(pid))
   ));
   return json({ ok: true });
+}
+
+// ---------- storage stats ----------
+
+async function stats(env) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [totals, usage] = await env.DB.batch([
+    env.DB.prepare("SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes, (SELECT COUNT(*) FROM projects) AS projects FROM photos"),
+    env.DB.prepare("SELECT kv_writes FROM usage WHERE day = ?").bind(today),
+  ]);
+  const t = totals.results[0];
+  const writes = usage.results[0]?.kv_writes || 0;
+  return json({
+    projects: t.projects,
+    photos: t.photos,
+    photo_bytes: t.bytes,
+    photo_bytes_limit: KV_STORAGE_LIMIT,
+    db_bytes: totals.meta.size_after ?? null,
+    writes_today: writes,
+    writes_limit: KV_DAILY_WRITE_LIMIT,
+    uploads_left_today: Math.max(0, Math.floor((KV_DAILY_WRITE_LIMIT - writes) / 2)),
+  });
+}
+
+async function countWrites(env, n) {
+  if (!n) return;
+  const today = new Date().toISOString().slice(0, 10);
+  await env.DB.prepare(
+    "INSERT INTO usage (day, kv_writes) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET kv_writes = kv_writes + excluded.kv_writes"
+  ).bind(today, n).run();
 }
 
 // ---------- auth ----------
